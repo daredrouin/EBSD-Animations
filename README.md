@@ -17,8 +17,8 @@ python -m pip install -r requirements.txt
 ## Layout
 
 ```text
-src/crystallography/     # lattices, Miller indices, stereographic projection
-scripts/blender/         # bpy demos (BCC unit cell first)
+src/crystallography/     # lattices, Miller planes/{hkl} families, stereographic projection
+scripts/blender/         # bpy demos (BCC cell, plane families)
 assets/                  # optional template.blend (generate locally)
 tests/                   # pytest for helpers
 renders/                 # gitignored outputs
@@ -30,9 +30,11 @@ renders/                 # gitignored outputs
 pytest
 ```
 
-## Blender: BCC unit cell (first demo)
+## Blender demos
 
 Scripts **self-bootstrap** camera, lights, and world when `assets/template.blend` is missing.
+
+### BCC unit cell
 
 ```bash
 # Build scene and save renders/bcc_unit_cell.blend
@@ -44,23 +46,32 @@ blender -b -P scripts/blender/bcc_unit_cell.py -- --render
 # Still only
 blender -b -P scripts/blender/bcc_unit_cell.py -- --still-only
 
-# Wrapper
 ./scripts/render.sh bcc
+```
+
+### Crystal plane families `{100}` / `{110}` / `{111}`
+
+Midplanes cut the BCC cell; members of one family share a color so equivalence is obvious. The clip cycles families while the camera orbits.
+
+```bash
+blender -b -P scripts/blender/plane_families.py -- --render
+blender -b -P scripts/blender/plane_families.py -- --still-only
+./scripts/render.sh planes
 ```
 
 ### Optional template
 
 ```bash
 blender -b -P scripts/blender/create_template.py
-blender -b assets/template.blend -P scripts/blender/bcc_unit_cell.py -- --render
+blender -b assets/template.blend -P scripts/blender/plane_families.py -- --render
 ```
 
 Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interactive lighting tweaks.
 
 ## Animation roadmap
 
-1. **BCC unit cell** (this repo) — atoms, edges, NN bonds, orbit camera  
-2. Crystal plane families `{hkl}`  
+1. **BCC unit cell** — atoms, edges, NN bonds, orbit camera  
+2. **Crystal plane families `{hkl}`** — midplanes cutting the cell with family labels  
 3. Pole figure generation  
 
 ## Notes
