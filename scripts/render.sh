@@ -15,22 +15,29 @@ if ! command -v "$BLENDER_BIN" >/dev/null 2>&1; then
 fi
 
 TEMPLATE="$ROOT/assets/template.blend"
-SCRIPT="$ROOT/scripts/blender/bcc_unit_cell.py"
+
+run_demo() {
+  local script="$1"
+  if [[ -f "$TEMPLATE" ]]; then
+    exec "$BLENDER_BIN" -b "$TEMPLATE" -P "$script" -- --render
+  else
+    echo "Note: assets/template.blend missing; script will self-bootstrap the scene."
+    exec "$BLENDER_BIN" -b -P "$script" -- --render
+  fi
+}
 
 case "$DEMO" in
   bcc|bcc_unit_cell)
-    if [[ -f "$TEMPLATE" ]]; then
-      exec "$BLENDER_BIN" -b "$TEMPLATE" -P "$SCRIPT" -- --render
-    else
-      echo "Note: assets/template.blend missing; script will self-bootstrap the scene."
-      exec "$BLENDER_BIN" -b -P "$SCRIPT" -- --render
-    fi
+    run_demo "$ROOT/scripts/blender/bcc_unit_cell.py"
+    ;;
+  planes|plane_families|plane-families)
+    run_demo "$ROOT/scripts/blender/plane_families.py"
     ;;
   template)
     exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/create_template.py"
     ;;
   *)
-    echo "Usage: $0 [bcc|template]" >&2
+    echo "Usage: $0 [bcc|planes|template]" >&2
     exit 2
     ;;
 esac

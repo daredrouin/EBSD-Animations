@@ -16,6 +16,7 @@ Then run demos with:
 
 ```bash
 blender -b assets/template.blend -P scripts/blender/bcc_unit_cell.py -- --render
+blender -b assets/template.blend -P scripts/blender/plane_families.py -- --render
 ```
 
 `*.blend` templates may be committed once generated; Blender backup files (`*.blend1`) stay gitignored.

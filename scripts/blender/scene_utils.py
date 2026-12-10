@@ -181,3 +181,80 @@ def uv_sphere(bpy, name: str, location, radius: float, material):
         obj.data.materials.append(material)
     bpy.ops.object.shade_smooth()
     return obj
+
+
+def mesh_from_polygon(bpy, name: str, vertices, material, *, extrude: float = 0.0):
+    """Create a flat (optionally thin) mesh face from ordered polygon vertices."""
+    import bmesh
+    import mathutils
+
+    verts = [mathutils.Vector(v) for v in vertices]
+    if len(verts) < 3:
+        return None
+
+    mesh = bpy.data.meshes.new(name)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+
+    bm = bmesh.new()
+    bm_verts = [bm.verts.new(v) for v in verts]
+    face = bm.faces.new(bm_verts)
+    bm.normal_update()
+    if extrude > 0:
+        # Slight thickness so Eevee catches the plane from both sides cleanly.
+        normal = face.normal.copy()
+        result = bmesh.ops.extrude_face_region(bm, geom=[face])
+        extruded = [ele for ele in result["geom"] if isinstance(ele, bmesh.types.BMVert)]
+        bmesh.ops.translate(bm, verts=extruded, vec=normal * extrude)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+    if obj.data.materials:
+        obj.data.materials[0] = material
+    else:
+        obj.data.materials.append(material)
+    return obj
+
+
+def didactic_label(
+    bpy,
+    name: str,
+    text: str,
+    *,
+    location=(0.0, 0.0, 0.0),
+    size: float = 0.28,
+    material=None,
+    track_to=None,
+):
+    """Create a flat 3D text object for teaching labels."""
+    curve = bpy.data.curves.new(name=name, type="FONT")
+    curve.body = text
+    curve.size = size
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    obj.location = location
+    if material is not None:
+        if obj.data.materials:
+            obj.data.materials[0] = material
+        else:
+            obj.data.materials.append(material)
+    if track_to is not None:
+        look_at(obj, track_to)
+    return obj
+
+
+def set_visibility_keyframes(obj, visible_frames: list[tuple[int, bool]]) -> None:
+    """Key hide_viewport / hide_render at ``(frame, visible)`` pairs."""
+    for frame, visible in visible_frames:
+        obj.hide_viewport = not visible
+        obj.hide_render = not visible
+        obj.keyframe_insert(data_path="hide_viewport", frame=frame)
+        obj.keyframe_insert(data_path="hide_render", frame=frame)
+    if obj.animation_data and obj.animation_data.action:
+        for fcurve in obj.animation_data.action.fcurves:
+            if fcurve.data_path.startswith("hide_"):
+                for kp in fcurve.keyframe_points:
+                    kp.interpolation = "CONSTANT"
