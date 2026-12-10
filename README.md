@@ -17,8 +17,8 @@ python -m pip install -r requirements.txt
 ## Layout
 
 ```text
-src/crystallography/     # lattices, Miller planes/{hkl} families, stereographic projection
-scripts/blender/         # bpy demos (BCC cell, plane families)
+src/crystallography/     # lattices, Miller planes/{hkl}, stereographic / equal-area poles
+scripts/blender/         # bpy demos (BCC cell, plane families, pole figure)
 assets/                  # optional template.blend (generate locally)
 tests/                   # pytest for helpers
 renders/                 # gitignored outputs
@@ -59,11 +59,21 @@ blender -b -P scripts/blender/plane_families.py -- --still-only
 ./scripts/render.sh planes
 ```
 
+### Pole figure (stereographic)
+
+Side-by-side BCC cell with plane-normal arrows and a stereographic pole figure. Poles appear as `{100}` → `{110}` → `{111}` families are introduced (matching family colors).
+
+```bash
+blender -b -P scripts/blender/pole_figure.py -- --render
+blender -b -P scripts/blender/pole_figure.py -- --still-only
+./scripts/render.sh poles
+```
+
 ### Optional template
 
 ```bash
 blender -b -P scripts/blender/create_template.py
-blender -b assets/template.blend -P scripts/blender/plane_families.py -- --render
+blender -b assets/template.blend -P scripts/blender/pole_figure.py -- --render
 ```
 
 Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interactive lighting tweaks.
@@ -72,7 +82,8 @@ Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interacti
 
 1. **BCC unit cell** — atoms, edges, NN bonds, orbit camera  
 2. **Crystal plane families `{hkl}`** — midplanes cutting the cell with family labels  
-3. Pole figure generation  
+3. **Pole figure generation** — stereographic poles linked to 3D normals  
+
 
 ## Notes
 
