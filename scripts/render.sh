@@ -33,11 +33,14 @@ case "$DEMO" in
   planes|plane_families|plane-families)
     run_demo "$ROOT/scripts/blender/plane_families.py"
     ;;
+  grain|grain_boundary|grain-boundary)
+    run_demo "$ROOT/scripts/blender/grain_boundary.py"
+    ;;
   template)
     exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/create_template.py"
     ;;
   *)
-    echo "Usage: $0 [bcc|planes|template]" >&2
+    echo "Usage: $0 [bcc|planes|grain|template]" >&2
     exit 2
     ;;
 esac

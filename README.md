@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 
 ```text
 src/crystallography/     # lattices, Miller planes/{hkl} families, stereographic projection
-scripts/blender/         # bpy demos (BCC cell, plane families)
+scripts/blender/         # bpy demos (BCC cell, plane families, grain boundary)
 assets/                  # optional template.blend (generate locally)
 tests/                   # pytest for helpers
 renders/                 # gitignored outputs
@@ -70,11 +70,22 @@ blender -b -P scripts/blender/plane_families.py -- --still-only
 ./scripts/render.sh planes
 ```
 
+### Grain boundary (misorientation)
+
+Two BCC tungsten-style cells: separate → rotate one (misorientation) → expand surrounding atoms until the crystals meet → hold for “this is a grain boundary.” Timing constants live at the top of `scripts/blender/grain_boundary.py` for VO tweaks.
+
+```bash
+blender -b -P scripts/blender/grain_boundary.py -- --render
+blender -b -P scripts/blender/grain_boundary.py -- --still-only
+./scripts/render.sh grain
+```
+
 ### Optional template
 
 ```bash
 blender -b -P scripts/blender/create_template.py
 blender -b assets/template.blend -P scripts/blender/plane_families.py -- --render
+blender -b assets/template.blend -P scripts/blender/grain_boundary.py -- --render
 ```
 
 Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interactive lighting tweaks.
@@ -84,6 +95,8 @@ Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interacti
 1. **BCC unit cell** — atoms, edges, NN bonds, orbit camera  
 2. **Crystal plane families `{hkl}`** — midplanes cutting the cell with family labels  
 3. Pole figure generation  
+4. **Grain boundary** — two cells, misorientation, expand until they meet  
+
 
 ## Notes
 
