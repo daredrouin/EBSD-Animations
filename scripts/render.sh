@@ -33,6 +33,9 @@ case "$DEMO" in
   planes|plane_families|plane-families)
     run_demo "$ROOT/scripts/blender/plane_families.py"
     ;;
+  grain|grain_boundary|grain-boundary)
+    run_demo "$ROOT/scripts/blender/grain_boundary.py"
+    ;;
   grain-map|grain_map|grain-map-2d|grains)
     run_demo "$ROOT/scripts/blender/grain_map_2d.py"
     ;;
@@ -51,7 +54,7 @@ case "$DEMO" in
     exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/create_template.py"
     ;;
   *)
-    echo "Usage: $0 [bcc|planes|grain-map|grain-map-strain|recrystallization|template]" >&2
+    echo "Usage: $0 [bcc|planes|grain|grain-map|grain-map-strain|recrystallization|template]" >&2
     exit 2
     ;;
 esac
