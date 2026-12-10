@@ -114,3 +114,137 @@ def nearest_neighbor_bonds(a: float = 1.0) -> Array:
 def bcc_nearest_neighbor_distance(a: float = 1.0) -> float:
     """Nearest-neighbor distance in a conventional BCC cell."""
     return float(np.sqrt(3.0) * a / 2.0)
+
+
+def bcc_supercell_positions(
+    a: float = 1.0,
+    n_cells: tuple[int, int, int] = (1, 1, 1),
+    *,
+    origin: Array | tuple[float, float, float] | None = None,
+) -> Array:
+    """Unique BCC sites for an ``n_x × n_y × n_z`` block of conventional cells.
+
+    Corner-type sites sit on the integer grid spanning the block; body centers
+    sit once per conventional cell. Shared faces/edges/corners are not
+    duplicated.
+    """
+    if a <= 0:
+        raise ValueError("Lattice parameter a must be positive")
+    nx, ny, nz = (int(v) for v in n_cells)
+    if nx < 1 or ny < 1 or nz < 1:
+        raise ValueError("n_cells entries must be >= 1")
+
+    origin_arr = np.zeros(3, dtype=float) if origin is None else np.asarray(origin, dtype=float)
+    if origin_arr.shape != (3,):
+        raise ValueError("origin must have shape (3,)")
+
+    corners = [
+        np.array([i, j, k], dtype=float) * a
+        for i in range(nx + 1)
+        for j in range(ny + 1)
+        for k in range(nz + 1)
+    ]
+    centers = [
+        np.array([i + 0.5, j + 0.5, k + 0.5], dtype=float) * a
+        for i in range(nx)
+        for j in range(ny)
+        for k in range(nz)
+    ]
+    return origin_arr + np.vstack([np.stack(corners), np.stack(centers)])
+
+
+def rotation_matrix(
+    axis: Array | tuple[float, float, float],
+    angle: float,
+) -> Array:
+    """Return a 3×3 Rodrigues rotation matrix for ``angle`` (radians)."""
+    axis_arr = np.asarray(axis, dtype=float)
+    if axis_arr.shape != (3,):
+        raise ValueError("axis must have shape (3,)")
+    norm = np.linalg.norm(axis_arr)
+    if norm < 1e-12:
+        raise ValueError("axis must be non-zero")
+    x, y, z = axis_arr / norm
+    c = float(np.cos(angle))
+    s = float(np.sin(angle))
+    C = 1.0 - c
+    return np.array(
+        [
+            [c + x * x * C, x * y * C - z * s, x * z * C + y * s],
+            [y * x * C + z * s, c + y * y * C, y * z * C - x * s],
+            [z * x * C - y * s, z * y * C + x * s, c + z * z * C],
+        ],
+        dtype=float,
+    )
+
+
+def transform_points(
+    points: Array,
+    *,
+    rotation: Array | None = None,
+    translation: Array | None = None,
+    about: Array | tuple[float, float, float] | None = None,
+) -> Array:
+    """Apply a rigid transform: ``R @ (p - about) + about + translation``."""
+    pts = np.asarray(points, dtype=float)
+    if pts.ndim != 2 or pts.shape[-1] != 3:
+        raise ValueError("points must have shape (N, 3)")
+
+    out = pts
+    if rotation is not None:
+        R = np.asarray(rotation, dtype=float)
+        if R.shape != (3, 3):
+            raise ValueError("rotation must have shape (3, 3)")
+        pivot = np.zeros(3, dtype=float) if about is None else np.asarray(about, dtype=float)
+        out = (out - pivot) @ R.T + pivot
+    if translation is not None:
+        t = np.asarray(translation, dtype=float)
+        if t.shape != (3,):
+            raise ValueError("translation must have shape (3,)")
+        out = out + t
+    return out
+
+
+def bcc_shell_positions(
+    a: float = 1.0,
+    max_shell: int = 1,
+    *,
+    seed_corner: Array | tuple[float, float, float] | None = None,
+) -> list[Array]:
+    """Partition unique BCC sites into Chebyshev shells around a seed cell.
+
+    Shell ``0`` is the conventional cell with corner at ``seed_corner``.
+    Shell ``s`` contains sites that first appear in a neighboring cell whose
+    Chebyshev index from the seed is ``s`` (shared corners/edges keep the
+    lowest shell). Returns ``max_shell + 1`` arrays (some may be empty only if
+    ``max_shell < 0``, which is rejected).
+    """
+    if a <= 0:
+        raise ValueError("Lattice parameter a must be positive")
+    if max_shell < 0:
+        raise ValueError("max_shell must be >= 0")
+
+    seed = np.zeros(3, dtype=float) if seed_corner is None else np.asarray(seed_corner, dtype=float)
+    if seed.shape != (3,):
+        raise ValueError("seed_corner must have shape (3,)")
+
+    # Map rounded world position -> (position, lowest shell)
+    best: dict[tuple[float, float, float], tuple[Array, int]] = {}
+    unit = bcc_atom_positions(a)
+    for di in range(-max_shell, max_shell + 1):
+        for dj in range(-max_shell, max_shell + 1):
+            for dk in range(-max_shell, max_shell + 1):
+                shell = max(abs(di), abs(dj), abs(dk))
+                corner = seed + a * np.array([di, dj, dk], dtype=float)
+                for pos in unit + corner:
+                    key = tuple(np.round(pos, decimals=8))
+                    prev = best.get(key)
+                    if prev is None or shell < prev[1]:
+                        best[key] = (np.asarray(key, dtype=float), shell)
+
+    shells: list[list[Array]] = [[] for _ in range(max_shell + 1)]
+    for pos, shell in best.values():
+        shells[shell].append(pos)
+    return [
+        np.stack(entries) if entries else np.zeros((0, 3), dtype=float) for entries in shells
+    ]
