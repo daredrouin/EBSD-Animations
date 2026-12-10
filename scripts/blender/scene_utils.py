@@ -57,8 +57,19 @@ def setup_didactic_world(bpy, *, color=(0.92, 0.93, 0.95, 1.0), strength: float 
     links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
-def flat_material(bpy, name: str, color: tuple[float, float, float, float]):
-    """Create a matte Principled material for a clean teaching look."""
+def flat_material(
+    bpy,
+    name: str,
+    color: tuple[float, float, float, float],
+    *,
+    alpha: float = 1.0,
+    fadeable: bool = False,
+):
+    """Create a matte Principled material for a clean teaching look.
+
+    When ``fadeable`` is True, enable alpha blending so Alpha can be keyframed
+    for didactic fade-ins (Eevee / Eevee Next).
+    """
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -75,7 +86,59 @@ def flat_material(bpy, name: str, color: tuple[float, float, float, float]):
         bsdf.inputs["Specular"].default_value = 0.15
     if "Metallic" in bsdf.inputs:
         bsdf.inputs["Metallic"].default_value = 0.0
+    if "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = float(alpha)
+
+    if fadeable:
+        # Blender 4.2 Eevee Next
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
+        if hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND"
+        if hasattr(mat, "use_backface_culling"):
+            mat.use_backface_culling = False
+        if hasattr(mat, "show_transparent_back"):
+            mat.show_transparent_back = False
     return mat
+
+
+def principled_bsdf(mat):
+    """Return the Principled BSDF node for a material, if present."""
+    if not mat or not mat.use_nodes:
+        return None
+    node = mat.node_tree.nodes.get("Principled BSDF")
+    if node is not None:
+        return node
+    for candidate in mat.node_tree.nodes:
+        if candidate.type == "BSDF_PRINCIPLED":
+            return candidate
+    return None
+
+
+def keyframe_alpha(mat, frame: int, value: float, *, interpolation: str = "BEZIER") -> None:
+    """Keyframe material Alpha for fade in/out."""
+    bsdf = principled_bsdf(mat)
+    if bsdf is None or "Alpha" not in bsdf.inputs:
+        raise RuntimeError(f"Material {mat.name!r} has no Alpha input to keyframe")
+    bsdf.inputs["Alpha"].default_value = float(value)
+    bsdf.inputs["Alpha"].keyframe_insert("default_value", frame=frame)
+    # Soft ease for didactic fades
+    action = mat.node_tree.animation_data.action if mat.node_tree.animation_data else None
+    if action is not None:
+        for fcurve in action.fcurves:
+            if fcurve.data_path.endswith("default_value"):
+                for kp in fcurve.keyframe_points:
+                    if int(kp.co[0]) == int(frame):
+                        kp.interpolation = interpolation
+                        if interpolation == "BEZIER":
+                            kp.easing = "EASE_IN_OUT"
+
+
+def keyframe_location_rotation(obj, frame: int, target=(0.5, 0.5, 0.5)) -> None:
+    """Insert location + rotation keyframes, aiming ``obj`` at ``target``."""
+    look_at(obj, target)
+    obj.keyframe_insert(data_path="location", frame=frame)
+    obj.keyframe_insert(data_path="rotation_euler", frame=frame)
 
 
 def add_sun(bpy, name: str = "KeySun", energy: float = 3.0, rotation_euler=(0.9, 0.2, 0.4)):

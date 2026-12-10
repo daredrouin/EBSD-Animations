@@ -32,16 +32,27 @@ pytest
 
 ## Blender demos
 
+Default animation is a **narrated tungsten BCC reveal**:
+
+1. Close on one tungsten atom (body center)
+2. Slight zoom out
+3. Eight corner atoms fade in
+4. Hold — “this is a BCC unit cell”
+5. Nearest-neighbor bonds fade in
+
 Scripts **self-bootstrap** camera, lights, and world when `assets/template.blend` is missing.
 
 ### BCC unit cell
 
 ```bash
-# Build scene and save renders/bcc_unit_cell.blend
+# Build narrated scene and save renders/bcc_narration.blend
 blender -b -P scripts/blender/bcc_unit_cell.py
 
-# Render MP4 + still into renders/
+# Render narrated MP4 + still into renders/
 blender -b -P scripts/blender/bcc_unit_cell.py -- --render
+
+# Continuous orbit of the full cell (alternate)
+blender -b -P scripts/blender/bcc_unit_cell.py -- --orbit --render
 
 # Still only
 blender -b -P scripts/blender/bcc_unit_cell.py -- --still-only
