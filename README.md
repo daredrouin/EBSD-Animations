@@ -102,6 +102,18 @@ blender -b -P scripts/blender/grain_map_2d.py -- --strain --render
 ./scripts/render.sh grain-map-strain
 ```
 
+### Recrystallization (2D grain map)
+
+Schematic **deformed parents → nuclei appear → nuclei grow / consume parents**. Teaching morphology only (weighted Voronoi + `nucleate_grains` / weight bumps).
+
+VO timing constants (`FRAME_PARENT_HOLD_END`, `FRAME_NUCLEATION_END`, `FRAME_GROWTH_END`, `FRAME_END`, …) live at the top of `scripts/blender/recrystallization.py` (~7 s at 24 fps).
+
+```bash
+blender -b -P scripts/blender/recrystallization.py -- --render
+blender -b -P scripts/blender/recrystallization.py -- --still-only
+./scripts/render.sh recrystallization
+```
+
 ### Optional template
 
 ```bash
@@ -117,7 +129,8 @@ Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interacti
 2. **Crystal plane families `{hkl}`** — midplanes cutting the cell with family labels  
 3. Pole figure generation  
 4. Grain boundary (two-crystal misorientation sketch)  
-5. **2D grain-map template** — growth / strain / recrystallization process clips  
+5. **2D grain-map template** — growth / strain process clips  
+6. **Recrystallization** — nuclei appear and grow on a deformed parent map  
 
 ## Notes
 

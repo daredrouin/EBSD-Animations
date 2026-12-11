@@ -14,8 +14,9 @@ Operators
 - ``tessellate`` — clip Voronoi (or weighted) cells to the domain
 - ``grow_grains`` — bump selected grain weights so boundaries migrate
 - ``apply_strain`` — affine stretch of seeds (swaging / drawing schematic)
-- ``nucleate_grains`` — drop new seeds (recrystallization stub)
+- ``nucleate_grains`` — drop new seeds (recrystallization)
 - ``sample_timeline`` — interpolate keyframes for scripted demos
+- ``sample_recrystallization`` — deformed parents → nuclei → growth sequence
 """
 
 from __future__ import annotations
@@ -620,3 +621,162 @@ def strain_demo_timeline(n_grains: int) -> list[GrainMapKeyframe]:
             label="drawing strain (schematic)",
         ),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Recrystallization (schematic morphology)
+# ---------------------------------------------------------------------------
+
+# Normalized timeline beats for VO / Blender demos (t in [0, 1]).
+RX_T_PARENT_HOLD = 0.22
+RX_T_NUCLEATE = 0.30
+RX_T_GROW_START = 0.38
+RX_T_GROW_END = 0.88
+
+
+def recrystallization_nucleus_positions(
+    parent: GrainMap2D,
+    n_nuclei: int,
+    *,
+    seed: int = 0,
+    margin: float = 0.08,
+    min_sep: float = 0.12,
+) -> np.ndarray:
+    """Place new nuclei away from existing parent seeds (teaching placement)."""
+    if n_nuclei < 1:
+        raise ValueError("n_nuclei must be >= 1")
+    rng = np.random.default_rng(seed)
+    lo_x, hi_x = margin * parent.width, (1.0 - margin) * parent.width
+    lo_y, hi_y = margin * parent.height, (1.0 - margin) * parent.height
+    chosen: list[np.ndarray] = []
+    existing = [parent.seeds[i].copy() for i in range(parent.n_grains)]
+    attempts = 0
+    max_attempts = max(500, n_nuclei * 80)
+    while len(chosen) < n_nuclei and attempts < max_attempts:
+        attempts += 1
+        cand = np.array(
+            [rng.uniform(lo_x, hi_x), rng.uniform(lo_y, hi_y)],
+            dtype=float,
+        )
+        refs = existing + chosen
+        if any(float(np.linalg.norm(cand - p)) < min_sep for p in refs):
+            continue
+        chosen.append(cand)
+    if len(chosen) < n_nuclei:
+        # Fallback: fill remaining without separation constraint
+        while len(chosen) < n_nuclei:
+            chosen.append(
+                np.array(
+                    [rng.uniform(lo_x, hi_x), rng.uniform(lo_y, hi_y)],
+                    dtype=float,
+                )
+            )
+    return np.vstack(chosen)
+
+
+def deformed_parent_map(
+    n_grains: int = 22,
+    *,
+    width: float = 1.6,
+    height: float = 1.0,
+    seed: int = 11,
+    stretch_x: float = 1.55,
+    stretch_y: float = 0.65,
+) -> GrainMap2D:
+    """Parent polycrystal elongated as a schematic deformed microstructure."""
+    base = random_grain_map(
+        n_grains,
+        width=width,
+        height=height,
+        seed=seed,
+        margin=0.06,
+    )
+    return apply_strain(base, stretch_x=stretch_x, stretch_y=stretch_y)
+
+
+def sample_recrystallization(
+    t: float,
+    *,
+    n_parent: int = 22,
+    n_nuclei: int = 7,
+    width: float = 1.6,
+    height: float = 1.0,
+    seed: int = 11,
+    stretch_x: float = 1.55,
+    stretch_y: float = 0.65,
+) -> tuple[GrainMap2D, str]:
+    """Schematic recrystallization morphology at normalized time ``t`` in [0, 1].
+
+    Beats (teaching labels, not kinetics):
+    - deformed parent grains
+    - nuclei appear (tiny weighted sites)
+    - nuclei grow / consume parents
+    - recrystallized hold
+
+    Uses ``nucleate_grains`` + weight bumps — approximate morphology only.
+    """
+    t = float(np.clip(t, 0.0, 1.0))
+    parent = deformed_parent_map(
+        n_parent,
+        width=width,
+        height=height,
+        seed=seed,
+        stretch_x=stretch_x,
+        stretch_y=stretch_y,
+    )
+
+    if t < RX_T_NUCLEATE:
+        return parent, "deformed parent grains"
+
+    positions = recrystallization_nucleus_positions(
+        parent,
+        n_nuclei,
+        seed=seed + 99,
+        margin=0.08,
+        min_sep=0.11,
+    )
+    rng = np.random.default_rng(seed + 17)
+    # Distinct hues so new grains read as a new population
+    orientations = rng.uniform(0.0, 2.0 * np.pi, size=n_nuclei)
+
+    if t < RX_T_GROW_START:
+        # Just nucleated: strongly negative weight → tiny cells that "appear"
+        nuc_w = -0.10
+        parent_delta = 0.0
+        label = "nuclei appear"
+    else:
+        span = max(RX_T_GROW_END - RX_T_GROW_START, 1e-9)
+        u = min(1.0, max(0.0, (t - RX_T_GROW_START) / span))
+        # Smoothstep for gentler VO pacing
+        u_ease = u * u * (3.0 - 2.0 * u)
+        nuc_w = -0.10 + 0.28 * u_ease  # tiny → consuming
+        parent_delta = -0.05 * u_ease
+        if u_ease >= 0.999:
+            label = "recrystallized (schematic)"
+        else:
+            label = "nuclei grow (schematic)"
+
+    out = nucleate_grains(
+        parent,
+        positions,
+        orientations=orientations,
+        weight=float(nuc_w),
+    )
+    if parent_delta != 0.0:
+        out.weights[: parent.n_grains] = out.weights[: parent.n_grains] + float(parent_delta)
+    return out, label
+
+
+def recrystallization_demo_sequence(
+    n_samples: int = 12,
+    **kwargs,
+) -> list[tuple[float, GrainMap2D, str]]:
+    """Discrete ``(t, map, label)`` samples for Blender visibility windows / tests."""
+    if n_samples < 2:
+        raise ValueError("n_samples must be >= 2")
+    out: list[tuple[float, GrainMap2D, str]] = []
+    for i in range(n_samples):
+        t = i / (n_samples - 1)
+        gmap, label = sample_recrystallization(t, **kwargs)
+        out.append((t, gmap, label))
+    return out
