@@ -17,8 +17,8 @@ python -m pip install -r requirements.txt
 ## Layout
 
 ```text
-src/crystallography/     # lattices, Miller planes/{hkl} families, stereographic projection
-scripts/blender/         # bpy demos (BCC cell, plane families)
+src/crystallography/     # lattices, Miller planes, projections, 2D grain maps
+scripts/blender/         # bpy demos (BCC cell, plane families, 2D grain map, …)
 assets/                  # optional template.blend (generate locally)
 tests/                   # pytest for helpers
 renders/                 # gitignored outputs
@@ -70,6 +70,38 @@ blender -b -P scripts/blender/plane_families.py -- --still-only
 ./scripts/render.sh planes
 ```
 
+### 2D grain-map template (polycrystal processes)
+
+Reusable **schematic** polycrystalline map (weighted Voronoi seeds + parameter timelines). Teaching morphology only — not FEA.
+
+Helpers (`src/crystallography/grain_map.py`):
+
+| Piece | Role |
+| --- | --- |
+| `GrainMap2D` / `random_grain_map` | Seeds, grain IDs, orientation colors, domain |
+| `tessellate` | Clipped Voronoi / weighted cells + boundary segments |
+| `grow_grains` / `shrink_grains` | Weight bumps → boundary migration (grain growth) |
+| `apply_strain` | Affine stretch (swaging / drawing elongation) |
+| `nucleate_grains` | New seeds (recrystallization stub) |
+| `GrainMapKeyframe` / `sample_timeline` | Drive a process from a short parameter curve |
+
+**Author a new process clip**
+
+1. Build or load a base map (`random_grain_map` or your own seeds).
+2. Write a list of `GrainMapKeyframe(t, weight_delta=…, stretch_x=…, stretch_y=…, label=…)`.
+3. Either call `sample_timeline` from a thin Blender script (see `grain_map_2d.py`) or extend that script’s `mode` branch.
+4. Keep labels short and schematic (`grain growth (schematic)`, etc.).
+
+Demo (mild grain growth by default; `--strain` for drawing-style elongation):
+
+```bash
+blender -b -P scripts/blender/grain_map_2d.py -- --render
+blender -b -P scripts/blender/grain_map_2d.py -- --still-only
+blender -b -P scripts/blender/grain_map_2d.py -- --strain --render
+./scripts/render.sh grain-map
+./scripts/render.sh grain-map-strain
+```
+
 ### Optional template
 
 ```bash
@@ -81,9 +113,11 @@ Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interacti
 
 ## Animation roadmap
 
-1. **BCC unit cell** — atoms, edges, NN bonds, orbit camera  
+1. **BCC unit cell** — atoms, edges, NN bonds, orbit / narrated reveal  
 2. **Crystal plane families `{hkl}`** — midplanes cutting the cell with family labels  
 3. Pole figure generation  
+4. Grain boundary (two-crystal misorientation sketch)  
+5. **2D grain-map template** — growth / strain / recrystallization process clips  
 
 ## Notes
 

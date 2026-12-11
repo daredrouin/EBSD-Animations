@@ -33,11 +33,22 @@ case "$DEMO" in
   planes|plane_families|plane-families)
     run_demo "$ROOT/scripts/blender/plane_families.py"
     ;;
+  grain-map|grain_map|grain-map-2d|grains)
+    run_demo "$ROOT/scripts/blender/grain_map_2d.py"
+    ;;
+  grain-map-strain|grain_map_strain|strain)
+    if [[ -f "$TEMPLATE" ]]; then
+      exec "$BLENDER_BIN" -b "$TEMPLATE" -P "$ROOT/scripts/blender/grain_map_2d.py" -- --strain --render
+    else
+      echo "Note: assets/template.blend missing; script will self-bootstrap the scene."
+      exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/grain_map_2d.py" -- --strain --render
+    fi
+    ;;
   template)
     exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/create_template.py"
     ;;
   *)
-    echo "Usage: $0 [bcc|planes|template]" >&2
+    echo "Usage: $0 [bcc|planes|grain-map|grain-map-strain|template]" >&2
     exit 2
     ;;
 esac
