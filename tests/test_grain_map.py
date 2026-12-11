@@ -14,9 +14,11 @@ from crystallography.grain_map import (
     random_grain_map,
     recrystallization_demo_sequence,
     sample_recrystallization,
+    sample_swaging_drawing,
     sample_timeline,
     shrink_grains,
     strain_demo_timeline,
+    swaging_drawing_demo_sequence,
     tessellate,
     voronoi_cell,
 )
@@ -148,3 +150,49 @@ def test_recrystallization_sequence_coverage():
     _, end_map, _ = seq[-1]
     total = sum(c["area"] for c in tessellate(end_map))
     assert total == pytest.approx(end_map.width * end_map.height, rel=1e-5)
+
+
+def _median_bbox_aspect(gmap) -> float:
+    """Median cell bounding-box width/height (wider than tall when > 1)."""
+    ratios = []
+    for cell in tessellate(gmap):
+        poly = cell["polygon"]
+        if len(poly) < 3 or cell["area"] <= 1e-8:
+            continue
+        w = float(poly[:, 0].max() - poly[:, 0].min())
+        h = float(poly[:, 1].max() - poly[:, 1].min())
+        if h > 1e-9:
+            ratios.append(w / h)
+    assert ratios
+    return float(np.median(ratios))
+
+
+def test_swaging_drawing_annealed_then_elongate():
+    annealed, annealed_label = sample_swaging_drawing(0.1, n_grains=12, seed=4)
+    assert "annealed" in annealed_label
+    assert annealed.n_grains == 12
+    aspect0 = _median_bbox_aspect(annealed)
+
+    mid_map, mid_label = sample_swaging_drawing(0.55, n_grains=12, seed=4)
+    assert "drawing" in mid_label or "strain" in mid_label
+    assert mid_map.n_grains == 12
+
+    end_map, end_label = sample_swaging_drawing(1.0, n_grains=12, seed=4)
+    assert "elongated" in end_label or "drawing" in end_label or "swaging" in end_label
+    aspect1 = _median_bbox_aspect(end_map)
+    # Morphology elongates along drawing axis (x): cells become wider vs taller
+    assert aspect1 > aspect0
+    cells = tessellate(end_map)
+    total = sum(c["area"] for c in cells)
+    assert total == pytest.approx(end_map.width * end_map.height, rel=1e-5)
+    # Mild shrink optional path should leave some weights negative
+    assert float(np.min(end_map.weights)) < 0.0
+
+
+def test_swaging_drawing_sequence_coverage():
+    seq = swaging_drawing_demo_sequence(n_samples=8, n_grains=10, seed=3)
+    assert len(seq) == 8
+    labels = [label for _, _, label in seq]
+    assert any("annealed" in lab for lab in labels)
+    assert any("drawing" in lab or "strain" in lab for lab in labels)
+    assert any("elongated" in lab or "swaging" in lab for lab in labels)
