@@ -11,9 +11,11 @@ from .grain_map import (
     random_grain_map,
     recrystallization_demo_sequence,
     sample_recrystallization,
+    sample_swaging_drawing,
     sample_timeline,
     shrink_grains,
     strain_demo_timeline,
+    swaging_drawing_demo_sequence,
     tessellate,
 )
 from .lattice import (
@@ -56,10 +58,12 @@ __all__ = [
     "random_grain_map",
     "recrystallization_demo_sequence",
     "sample_recrystallization",
+    "sample_swaging_drawing",
     "sample_timeline",
     "shrink_grains",
     "stereographic_projection",
     "strain_demo_timeline",
+    "swaging_drawing_demo_sequence",
     "tessellate",
     "unit_cell_edge_segments",
 ]

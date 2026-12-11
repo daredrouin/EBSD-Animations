@@ -114,6 +114,18 @@ blender -b -P scripts/blender/recrystallization.py -- --still-only
 ./scripts/render.sh recrystallization
 ```
 
+### Swaging / hand-drawing strain (2D grain map)
+
+Schematic **annealed polycrystal → elongate along the drawing axis (x) / shrink transverse (y)**, with optional mild shrink of some grains. Teaching morphology only (`apply_strain` + `shrink_grains` — not FEA).
+
+VO timing constants (`FRAME_ANNEALED_HOLD_END`, `FRAME_DRAW_END`, `FRAME_END`, …) live at the top of `scripts/blender/swaging_drawing.py` (~6.5 s at 24 fps).
+
+```bash
+blender -b -P scripts/blender/swaging_drawing.py -- --render
+blender -b -P scripts/blender/swaging_drawing.py -- --still-only
+./scripts/render.sh swaging
+```
+
 ### Optional template
 
 ```bash
@@ -131,6 +143,7 @@ Open the same scripts in the Blender 4.2 GUI (Scripting workspace) for interacti
 4. Grain boundary (two-crystal misorientation sketch)  
 5. **2D grain-map template** — growth / strain process clips  
 6. **Recrystallization** — nuclei appear and grow on a deformed parent map  
+7. **Swaging / drawing strain** — equiaxed → elongated grains along the drawing axis  
 
 ## Notes
 

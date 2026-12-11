@@ -17,6 +17,7 @@ Operators
 - ``nucleate_grains`` — drop new seeds (recrystallization)
 - ``sample_timeline`` — interpolate keyframes for scripted demos
 - ``sample_recrystallization`` — deformed parents → nuclei → growth sequence
+- ``sample_swaging_drawing`` — annealed → elongate along drawing axis
 """
 
 from __future__ import annotations
@@ -429,11 +430,16 @@ def apply_strain(
     origin: ArrayLike | None = None,
     keep_bounds: bool = True,
 ) -> GrainMap2D:
-    """Affine stretch of seeds (schematic swaging / wire-drawing elongation).
+    """Affine stretch of seeds (schematic process operator).
 
     When ``keep_bounds`` is True the domain size is unchanged and seeds that
-    leave the box are wrapped back by clamping — a teaching shorthand for
-    material leaving the field of view under drawing strain.
+    leave the box are clamped — a teaching shorthand for material leaving the
+    field of view under drawing strain.
+
+    Note: Euclidean Voronoi *cell* aspect ratio moves opposite to seed
+    spacing. For drawing-axis grain elongation along +x, prefer
+    ``sample_swaging_drawing`` (or invert morphology factors before calling
+    this helper).
     """
     if stretch_x <= 0 or stretch_y <= 0:
         raise ValueError("stretch factors must be positive")
@@ -601,26 +607,141 @@ def growth_demo_timeline(n_grains: int, *, grow_fraction: float = 0.35) -> list[
 
 
 def strain_demo_timeline(n_grains: int) -> list[GrainMapKeyframe]:
-    """Preset timeline: hold → elongate in x / shrink in y (drawing/swaging schematic)."""
+    """Preset timeline: hold → elongate cells in x / shrink in y (drawing schematic).
+
+    Keyframe ``stretch_*`` values are seed factors for ``apply_strain``. Euclidean
+    Voronoi cell aspect moves opposite to seed spacing, so seeds are compressed
+    in x / expanded in y to produce horizontal (drawing-axis) grain elongation.
+    """
     zero = np.zeros(n_grains, dtype=float)
+    # Morphology target ~ (1.8, 0.55) → seed factors (1/1.8, 1/0.55)
+    seed_sx, seed_sy = 1.0 / 1.8, 1.0 / 0.55
     return [
         GrainMapKeyframe(t=0.0, weight_delta=zero, stretch_x=1.0, stretch_y=1.0, label="annealed"),
         GrainMapKeyframe(t=0.2, weight_delta=zero, stretch_x=1.0, stretch_y=1.0, label="annealed"),
         GrainMapKeyframe(
             t=0.9,
             weight_delta=zero,
-            stretch_x=1.8,
-            stretch_y=0.55,
+            stretch_x=seed_sx,
+            stretch_y=seed_sy,
             label="drawing strain (schematic)",
         ),
         GrainMapKeyframe(
             t=1.0,
             weight_delta=zero,
-            stretch_x=1.8,
-            stretch_y=0.55,
+            stretch_x=seed_sx,
+            stretch_y=seed_sy,
             label="drawing strain (schematic)",
         ),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Swaging / hand-drawing strain (schematic morphology)
+# ---------------------------------------------------------------------------
+
+# Normalized timeline beats for VO / Blender demos (t in [0, 1]).
+SWAGE_T_ANNEALED_HOLD = 0.22
+SWAGE_T_DRAW_START = 0.28
+SWAGE_T_DRAW_END = 0.82
+SWAGE_T_HOLD_END = 1.0
+
+
+def annealed_polycrystal_map(
+    n_grains: int = 26,
+    *,
+    width: float = 1.6,
+    height: float = 1.0,
+    seed: int = 21,
+) -> GrainMap2D:
+    """Equiaxed starting polycrystal for drawing / swaging demos."""
+    return random_grain_map(
+        n_grains,
+        width=width,
+        height=height,
+        seed=seed,
+        margin=0.06,
+    )
+
+
+def sample_swaging_drawing(
+    t: float,
+    *,
+    n_grains: int = 26,
+    width: float = 1.6,
+    height: float = 1.0,
+    seed: int = 21,
+    stretch_x_final: float = 2.0,
+    stretch_y_final: float = 0.48,
+    mild_shrink: bool = True,
+    shrink_fraction: float = 0.3,
+    shrink_amount: float = 0.035,
+) -> tuple[GrainMap2D, str]:
+    """Schematic swaging / hand-drawing morphology at normalized time ``t`` in [0, 1].
+
+    Beats (teaching labels, not constitutive models):
+    - annealed / equiaxed polycrystal
+    - drawing strain — grains elongate along the drawing axis (x)
+    - elongated hold (optional mild shrink of some grains)
+
+    ``stretch_x_final`` / ``stretch_y_final`` describe the *desired cell*
+    aspect change (drawing-axis elongation / transverse shrink). Because
+    Euclidean Voronoi cell aspect moves opposite to seed spacing, those
+    morphology factors are inverted before ``apply_strain``.
+
+    Uses ``apply_strain`` (+ optional ``shrink_grains``) — approximate morphology only.
+    """
+    t = float(np.clip(t, 0.0, 1.0))
+    base = annealed_polycrystal_map(
+        n_grains,
+        width=width,
+        height=height,
+        seed=seed,
+    )
+
+    if t < SWAGE_T_DRAW_START:
+        return base, "annealed polycrystal"
+
+    span = max(SWAGE_T_DRAW_END - SWAGE_T_DRAW_START, 1e-9)
+    u = min(1.0, max(0.0, (t - SWAGE_T_DRAW_START) / span))
+    # Smoothstep for gentler VO pacing
+    u_ease = u * u * (3.0 - 2.0 * u)
+    morph_sx = 1.0 + (float(stretch_x_final) - 1.0) * u_ease
+    morph_sy = 1.0 + (float(stretch_y_final) - 1.0) * u_ease
+    # Invert for Voronoi seeds so cells elongate along +x (drawing axis).
+    seed_sx = 1.0 / morph_sx
+    seed_sy = 1.0 / morph_sy
+    out = apply_strain(base, stretch_x=seed_sx, stretch_y=seed_sy)
+
+    if mild_shrink and u_ease > 0.35:
+        # Mild weight drop on a deterministic subset — teaching cue that some
+        # grains thin / lose area under drawing, not a volume-conserving FEA.
+        n_shrink = max(1, int(round(out.n_grains * float(shrink_fraction))))
+        shrink_ids = [int(gid) for gid in out.grain_ids[:n_shrink]]
+        # Ramp shrink with the second half of the draw
+        shrink_u = min(1.0, max(0.0, (u_ease - 0.35) / 0.65))
+        out = shrink_grains(out, shrink_ids=shrink_ids, amount=float(shrink_amount) * shrink_u)
+
+    if u_ease >= 0.999:
+        label = "elongated (swaging / drawing)"
+    else:
+        label = "drawing strain (schematic)"
+    return out, label
+
+
+def swaging_drawing_demo_sequence(
+    n_samples: int = 12,
+    **kwargs,
+) -> list[tuple[float, GrainMap2D, str]]:
+    """Discrete ``(t, map, label)`` samples for Blender visibility windows / tests."""
+    if n_samples < 2:
+        raise ValueError("n_samples must be >= 2")
+    out: list[tuple[float, GrainMap2D, str]] = []
+    for i in range(n_samples):
+        t = i / (n_samples - 1)
+        gmap, label = sample_swaging_drawing(t, **kwargs)
+        out.append((t, gmap, label))
+    return out
 
 
 # ---------------------------------------------------------------------------

@@ -47,11 +47,14 @@ case "$DEMO" in
   recrystallization|rx|recrystallize)
     run_demo "$ROOT/scripts/blender/recrystallization.py"
     ;;
+  swaging|swaging-drawing|drawing|swage)
+    run_demo "$ROOT/scripts/blender/swaging_drawing.py"
+    ;;
   template)
     exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/create_template.py"
     ;;
   *)
-    echo "Usage: $0 [bcc|planes|grain-map|grain-map-strain|recrystallization|template]" >&2
+    echo "Usage: $0 [bcc|planes|grain-map|grain-map-strain|recrystallization|swaging|template]" >&2
     exit 2
     ;;
 esac
