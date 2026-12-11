@@ -44,11 +44,14 @@ case "$DEMO" in
       exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/grain_map_2d.py" -- --strain --render
     fi
     ;;
+  recrystallization|rx|recrystallize)
+    run_demo "$ROOT/scripts/blender/recrystallization.py"
+    ;;
   template)
     exec "$BLENDER_BIN" -b -P "$ROOT/scripts/blender/create_template.py"
     ;;
   *)
-    echo "Usage: $0 [bcc|planes|grain-map|grain-map-strain|template]" >&2
+    echo "Usage: $0 [bcc|planes|grain-map|grain-map-strain|recrystallization|template]" >&2
     exit 2
     ;;
 esac

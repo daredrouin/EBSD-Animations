@@ -12,6 +12,8 @@ from crystallography.grain_map import (
     orientation_color,
     polygon_area,
     random_grain_map,
+    recrystallization_demo_sequence,
+    sample_recrystallization,
     sample_timeline,
     shrink_grains,
     strain_demo_timeline,
@@ -110,3 +112,39 @@ def test_orientation_color_stable():
 def test_rejects_bad_shape():
     with pytest.raises(ValueError):
         GrainMap2D(width=1.0, height=1.0, seeds=[[0.0]], grain_ids=[0])
+
+
+def test_recrystallization_parent_then_nuclei_then_growth():
+    parent_map, parent_label = sample_recrystallization(0.1, n_parent=10, n_nuclei=4, seed=5)
+    assert "deformed" in parent_label or "parent" in parent_label
+    assert parent_map.n_grains == 10
+
+    nuc_map, nuc_label = sample_recrystallization(0.32, n_parent=10, n_nuclei=4, seed=5)
+    assert "nuclei" in nuc_label
+    assert nuc_map.n_grains == 14
+
+    grown_map, grown_label = sample_recrystallization(0.7, n_parent=10, n_nuclei=4, seed=5)
+    assert "grow" in grown_label or "recrystallized" in grown_label
+    assert grown_map.n_grains == 14
+    # New nuclei should carry higher weights than at nucleation
+    assert float(np.mean(grown_map.weights[10:])) > float(np.mean(nuc_map.weights[10:]))
+
+    end_map, end_label = sample_recrystallization(1.0, n_parent=10, n_nuclei=4, seed=5)
+    assert "recrystallized" in end_label
+    cells = tessellate(end_map)
+    nuc_area = sum(c["area"] for c in cells if c["grain_id"] >= 10)
+    parent_area = sum(c["area"] for c in cells if c["grain_id"] < 10)
+    assert nuc_area > parent_area
+
+
+def test_recrystallization_sequence_coverage():
+    seq = recrystallization_demo_sequence(n_samples=8, n_parent=8, n_nuclei=3, seed=2)
+    assert len(seq) == 8
+    labels = [label for _, _, label in seq]
+    assert any("deformed" in lab or "parent" in lab for lab in labels)
+    assert any("nuclei" in lab for lab in labels)
+    assert any("grow" in lab or "recrystallized" in lab for lab in labels)
+    # Full box coverage at the end
+    _, end_map, _ = seq[-1]
+    total = sum(c["area"] for c in tessellate(end_map))
+    assert total == pytest.approx(end_map.width * end_map.height, rel=1e-5)
