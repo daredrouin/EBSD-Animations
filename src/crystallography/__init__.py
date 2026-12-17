@@ -19,8 +19,13 @@ from .grain_map import (
 from .lattice import (
     Lattice,
     bcc_atom_positions,
+    bcc_nearest_neighbor_distance,
+    bcc_shell_positions,
+    bcc_supercell_positions,
     cubic_lattice,
     nearest_neighbor_bonds,
+    rotation_matrix,
+    transform_points,
     unit_cell_edge_segments,
 )
 from .miller import (
@@ -40,6 +45,9 @@ __all__ = [
     "Lattice",
     "apply_strain",
     "bcc_atom_positions",
+    "bcc_nearest_neighbor_distance",
+    "bcc_shell_positions",
+    "bcc_supercell_positions",
     "cube_plane_intersection",
     "cubic_family_midplane_polygons",
     "cubic_lattice",
@@ -55,11 +63,13 @@ __all__ = [
     "nucleate_grains",
     "random_grain_map",
     "recrystallization_demo_sequence",
+    "rotation_matrix",
     "sample_recrystallization",
     "sample_timeline",
     "shrink_grains",
     "stereographic_projection",
     "strain_demo_timeline",
     "tessellate",
+    "transform_points",
     "unit_cell_edge_segments",
 ]
