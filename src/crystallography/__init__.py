@@ -32,7 +32,14 @@ from .miller import (
     miller_plane_normal,
     normalize_miller,
 )
-from .projections import stereographic_projection
+from .projections import (
+    cubic_families_pole_dict,
+    cubic_plane_family_poles,
+    equal_area_projection,
+    pole_figure_rim,
+    project_directions,
+    stereographic_projection,
+)
 
 __all__ = [
     "GrainMap2D",
@@ -41,10 +48,13 @@ __all__ = [
     "apply_strain",
     "bcc_atom_positions",
     "cube_plane_intersection",
+    "cubic_families_pole_dict",
     "cubic_family_midplane_polygons",
     "cubic_lattice",
     "cubic_plane_family",
+    "cubic_plane_family_poles",
     "didactic_grain_colors",
+    "equal_area_projection",
     "format_miller",
     "grow_grains",
     "growth_demo_timeline",
@@ -53,6 +63,8 @@ __all__ = [
     "nearest_neighbor_bonds",
     "normalize_miller",
     "nucleate_grains",
+    "pole_figure_rim",
+    "project_directions",
     "random_grain_map",
     "recrystallization_demo_sequence",
     "sample_recrystallization",
